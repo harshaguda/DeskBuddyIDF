@@ -33,6 +33,10 @@ extern "C" {
 // EVENTS
 extern lv_obj_t *ui____initial_actions0;
 
+// IMAGES AND IMAGE SETS
+LV_IMG_DECLARE( ui_img_1990249590);   // assets/home-icon-silhouette-svgrepo-com.png
+LV_IMG_DECLARE( ui_img_57877210);   // assets/cloud-weather-svgrepo-com.png
+
 // UI INIT
 void ui_init(void);
 void ui_destroy(void);

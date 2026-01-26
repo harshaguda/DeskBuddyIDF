@@ -877,8 +877,8 @@ void onDataUpdateCallback() {
 
   if (lvgl_mutex != NULL &&
       xSemaphoreTake(lvgl_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
-    lv_label_set_text(ui_NowPlayingTrack, media_info.mTitle.c_str());
-    lv_label_set_text(ui_NowPlayingArtist, media_info.mArtist.c_str());
+    lv_label_set_text(ui_trackTitle, media_info.mTitle.c_str());
+    lv_label_set_text(ui_artistName, media_info.mArtist.c_str());
     xSemaphoreGive(lvgl_mutex);
   } else {
     ESP_LOGE(BLE_ANCS_TAG, "Failed to take LVGL mutex in callback");
