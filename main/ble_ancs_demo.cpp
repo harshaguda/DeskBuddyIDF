@@ -59,6 +59,7 @@ bool disableDisplay = false;
 bool isConnected = false;
 unsigned long initialFreeHeap = 0;
 AppleMediaService::MediaInformation media_info;
+SemaphoreHandle_t lvgl_mutex = NULL;
 
 const esp_timer_create_args_t periodic_timer_args = {
     .callback = &periodic_timer_callback,
@@ -845,7 +846,11 @@ void init_timer(void) {
 
 void gui_task(void *pvParameters) {
   while (1) {
-    display_routine();             // Calls screen.routine() to update the GUI
+    if (xSemaphoreTake(lvgl_mutex, pdMS_TO_TICKS(10)) == pdTRUE) {
+      lv_tick_inc(25);   // Inform LVGL that 25ms have passed
+      display_routine(); // Calls screen.routine() which calls lv_task_handler()
+      xSemaphoreGive(lvgl_mutex);
+    }
     vTaskDelay(pdMS_TO_TICKS(25)); // Delay for ~25ms
   }
 }
@@ -869,20 +874,15 @@ void onDataUpdateCallback() {
   ESP_LOGI(BLE_ANCS_TAG, "Media info updated. Artist: %s, Title: %s, State: %d",
            media_info.mArtist.c_str(), media_info.mTitle.c_str(),
            static_cast<int>(media_info.mPlaybackState));
-  lv_label_set_text(ui_NowPlayingTrack, media_info.mTitle.c_str());
-  lv_label_set_text(ui_NowPlayingArtist, media_info.mArtist.c_str());
 
-  // Update timestamp for interpolation
-  //   lastMediaUpdateMillis = millis();
-
-  //   char durationBuf[8];
-  //   formatMsToMinSec(media_info.mDuration, durationBuf,
-  //   sizeof(durationBuf)); lv_label_set_text(ui_duration, durationBuf);
-
-  // Update progress immediately
-  //   updateProgressDisplay();
-  // Reset sleep timer
-  //   startTime = millis();
+  if (lvgl_mutex != NULL &&
+      xSemaphoreTake(lvgl_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
+    lv_label_set_text(ui_NowPlayingTrack, media_info.mTitle.c_str());
+    lv_label_set_text(ui_NowPlayingArtist, media_info.mArtist.c_str());
+    xSemaphoreGive(lvgl_mutex);
+  } else {
+    ESP_LOGE(BLE_ANCS_TAG, "Failed to take LVGL mutex in callback");
+  }
   isConnected = true;
 }
 
@@ -900,7 +900,14 @@ extern "C" void app_main(void) {
 
   display_init();
   ui_init();
+
+  lvgl_mutex = xSemaphoreCreateMutex();
+  if (lvgl_mutex == NULL) {
+    ESP_LOGE(BLE_ANCS_TAG, "Failed to create LVGL mutex");
+  }
+
   xTaskCreate(gui_task, "gui_task", 4096, NULL, 5, NULL);
+
   // init timer
   init_timer();
 
@@ -998,7 +1005,4 @@ extern "C" void app_main(void) {
                                  sizeof(uint8_t));
   AppleMediaService::RegisterForNotifications(
       onDataUpdateCallback, AppleMediaService::NotificationLevel::All);
-  // ESP_LOGI(BLE_ANCS_TAG, "Apple Media Service registered for media
-  // notifications.");
-  // xTaskCreate(ams_task, "ams_task", 8192, NULL, 5, NULL);
 }
