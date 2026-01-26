@@ -1,0 +1,6 @@
+.pio
+managed_components/
+build/
+.vscode/
+dependencies.lock
+.DS_Store
