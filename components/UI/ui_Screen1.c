@@ -5,7 +5,7 @@
 
 #include "ui.h"
 
-lv_obj_t *ui_Screen1 = NULL;lv_obj_t *ui_Container1 = NULL;lv_obj_t *ui_Container2 = NULL;lv_obj_t *ui_Container3 = NULL;lv_obj_t *ui_Container4 = NULL;lv_obj_t *ui_Container5 = NULL;lv_obj_t *ui_IndoorTemp = NULL;lv_obj_t *ui_OutDoorTemp = NULL;lv_obj_t *ui_Time = NULL;lv_obj_t *ui_Date = NULL;lv_obj_t *ui_Image1 = NULL;lv_obj_t *ui_Image2 = NULL;lv_obj_t *ui_HumidityIndoor = NULL;lv_obj_t *ui_HumidityOutdoor = NULL;lv_obj_t *ui_trackTitle = NULL;lv_obj_t *ui_artistName = NULL;lv_obj_t *ui_Bar1 = NULL;lv_obj_t *ui_Label6 = NULL;lv_obj_t *ui_Label2 = NULL;lv_obj_t *ui_Label7 = NULL;lv_obj_t *ui_notificationTitle = NULL;lv_obj_t *ui_notificationSubtitle = NULL;
+lv_obj_t *ui_Screen1 = NULL;lv_obj_t *ui_Indoor = NULL;lv_obj_t *ui_IndoorTemp = NULL;lv_obj_t *ui_HumidityIndoor = NULL;lv_obj_t *ui_homeImage = NULL;lv_obj_t *ui_Outdoor = NULL;lv_obj_t *ui_OutDoorTemp = NULL;lv_obj_t *ui_HumidityOutdoor = NULL;lv_obj_t *ui_cloudImage = NULL;lv_obj_t *ui_DateTime = NULL;lv_obj_t *ui_Time = NULL;lv_obj_t *ui_Date = NULL;lv_obj_t *ui_Music = NULL;lv_obj_t *ui_trackTitle = NULL;lv_obj_t *ui_artistName = NULL;lv_obj_t *ui_progressBar = NULL;lv_obj_t *ui_elapsedTime = NULL;lv_obj_t *ui_duration = NULL;lv_obj_t *ui_Notifications = NULL;lv_obj_t *ui_notificationCount = NULL;lv_obj_t *ui_notificationTitle = NULL;lv_obj_t *ui_notificationSubtitle = NULL;
 // event funtions
 
 // build funtions
@@ -15,192 +15,179 @@ void ui_Screen1_screen_init(void)
 ui_Screen1 = lv_obj_create(NULL);
 lv_obj_clear_flag( ui_Screen1, LV_OBJ_FLAG_SCROLLABLE );    /// Flags
 
-ui_Container1 = lv_obj_create(ui_Screen1);
-lv_obj_remove_style_all(ui_Container1);
-lv_obj_set_width( ui_Container1, 80);
-lv_obj_set_height( ui_Container1, 100);
-lv_obj_clear_flag( ui_Container1, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE );    /// Flags
-lv_obj_set_style_bg_color(ui_Container1, lv_color_hex(0xD5D0D0), LV_PART_MAIN | LV_STATE_DEFAULT );
-lv_obj_set_style_bg_opa(ui_Container1, 255, LV_PART_MAIN| LV_STATE_DEFAULT);
+ui_Indoor = lv_obj_create(ui_Screen1);
+lv_obj_set_width( ui_Indoor, 100);
+lv_obj_set_height( ui_Indoor, 100);
+lv_obj_set_x( ui_Indoor, 2 );
+lv_obj_set_y( ui_Indoor, 9 );
+lv_obj_clear_flag( ui_Indoor, LV_OBJ_FLAG_SCROLLABLE );    /// Flags
+lv_obj_set_style_bg_color(ui_Indoor, lv_color_hex(0xF3D5D5), LV_PART_MAIN | LV_STATE_DEFAULT );
+lv_obj_set_style_bg_opa(ui_Indoor, 100, LV_PART_MAIN| LV_STATE_DEFAULT);
 
-ui_Container2 = lv_obj_create(ui_Screen1);
-lv_obj_remove_style_all(ui_Container2);
-lv_obj_set_width( ui_Container2, 80);
-lv_obj_set_height( ui_Container2, 100);
-lv_obj_set_x( ui_Container2, 80 );
-lv_obj_set_y( ui_Container2, 0 );
-lv_obj_clear_flag( ui_Container2, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE );    /// Flags
-lv_obj_set_style_bg_color(ui_Container2, lv_color_hex(0xDBE64C), LV_PART_MAIN | LV_STATE_DEFAULT );
-lv_obj_set_style_bg_opa(ui_Container2, 255, LV_PART_MAIN| LV_STATE_DEFAULT);
-
-ui_Container3 = lv_obj_create(ui_Screen1);
-lv_obj_remove_style_all(ui_Container3);
-lv_obj_set_width( ui_Container3, 160);
-lv_obj_set_height( ui_Container3, 100);
-lv_obj_set_x( ui_Container3, 160 );
-lv_obj_set_y( ui_Container3, 0 );
-lv_obj_clear_flag( ui_Container3, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE );    /// Flags
-lv_obj_set_style_bg_color(ui_Container3, lv_color_hex(0xE64CE1), LV_PART_MAIN | LV_STATE_DEFAULT );
-lv_obj_set_style_bg_opa(ui_Container3, 255, LV_PART_MAIN| LV_STATE_DEFAULT);
-
-ui_Container4 = lv_obj_create(ui_Screen1);
-lv_obj_remove_style_all(ui_Container4);
-lv_obj_set_width( ui_Container4, 160);
-lv_obj_set_height( ui_Container4, 120);
-lv_obj_set_x( ui_Container4, 0 );
-lv_obj_set_y( ui_Container4, 120 );
-lv_obj_clear_flag( ui_Container4, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE );    /// Flags
-lv_obj_set_style_bg_color(ui_Container4, lv_color_hex(0xE64CE1), LV_PART_MAIN | LV_STATE_DEFAULT );
-lv_obj_set_style_bg_opa(ui_Container4, 255, LV_PART_MAIN| LV_STATE_DEFAULT);
-
-ui_Container5 = lv_obj_create(ui_Screen1);
-lv_obj_remove_style_all(ui_Container5);
-lv_obj_set_width( ui_Container5, 160);
-lv_obj_set_height( ui_Container5, 120);
-lv_obj_set_x( ui_Container5, 160 );
-lv_obj_set_y( ui_Container5, 120 );
-lv_obj_clear_flag( ui_Container5, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE );    /// Flags
-lv_obj_set_style_bg_color(ui_Container5, lv_color_hex(0xDCA4DA), LV_PART_MAIN | LV_STATE_DEFAULT );
-lv_obj_set_style_bg_opa(ui_Container5, 255, LV_PART_MAIN| LV_STATE_DEFAULT);
-
-ui_IndoorTemp = lv_label_create(ui_Screen1);
-lv_obj_set_width( ui_IndoorTemp, LV_SIZE_CONTENT);  /// 1
+ui_IndoorTemp = lv_label_create(ui_Indoor);
+lv_obj_set_width( ui_IndoorTemp, 100);
 lv_obj_set_height( ui_IndoorTemp, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_IndoorTemp, -123 );
-lv_obj_set_y( ui_IndoorTemp, -72 );
-lv_obj_set_align( ui_IndoorTemp, LV_ALIGN_CENTER );
-lv_label_set_text(ui_IndoorTemp,"22.0");
-lv_obj_set_style_text_font(ui_IndoorTemp, &lv_font_montserrat_30, LV_PART_MAIN| LV_STATE_DEFAULT);
+lv_obj_set_x( ui_IndoorTemp, -10 );
+lv_obj_set_y( ui_IndoorTemp, 25 );
+lv_label_set_long_mode(ui_IndoorTemp,LV_LABEL_LONG_CLIP);
+lv_label_set_text(ui_IndoorTemp,"22.0 C");
+lv_obj_set_style_text_font(ui_IndoorTemp, &lv_font_montserrat_28, LV_PART_MAIN| LV_STATE_DEFAULT);
 
-ui_OutDoorTemp = lv_label_create(ui_Screen1);
-lv_obj_set_width( ui_OutDoorTemp, LV_SIZE_CONTENT);  /// 1
+ui_HumidityIndoor = lv_label_create(ui_Indoor);
+lv_obj_set_width( ui_HumidityIndoor, LV_SIZE_CONTENT);  /// 1
+lv_obj_set_height( ui_HumidityIndoor, LV_SIZE_CONTENT);   /// 1
+lv_obj_set_x( ui_HumidityIndoor, 0 );
+lv_obj_set_y( ui_HumidityIndoor, 28 );
+lv_obj_set_align( ui_HumidityIndoor, LV_ALIGN_CENTER );
+
+ui_homeImage = lv_img_create(ui_Indoor);
+lv_img_set_src(ui_homeImage, &ui_img_1990249590);
+lv_obj_set_width( ui_homeImage, LV_SIZE_CONTENT);  /// 32
+lv_obj_set_height( ui_homeImage, LV_SIZE_CONTENT);   /// 32
+lv_obj_set_x( ui_homeImage, -221 );
+lv_obj_set_y( ui_homeImage, -249 );
+lv_obj_add_flag( ui_homeImage, LV_OBJ_FLAG_ADV_HITTEST );   /// Flags
+lv_obj_clear_flag( ui_homeImage, LV_OBJ_FLAG_SCROLLABLE );    /// Flags
+lv_img_set_zoom(ui_homeImage,15);
+
+ui_Outdoor = lv_obj_create(ui_Screen1);
+lv_obj_set_width( ui_Outdoor, 100);
+lv_obj_set_height( ui_Outdoor, 100);
+lv_obj_set_x( ui_Outdoor, 100 );
+lv_obj_set_y( ui_Outdoor, 9 );
+lv_obj_clear_flag( ui_Outdoor, LV_OBJ_FLAG_SCROLLABLE );    /// Flags
+lv_obj_set_style_bg_color(ui_Outdoor, lv_color_hex(0xE59C39), LV_PART_MAIN | LV_STATE_DEFAULT );
+lv_obj_set_style_bg_opa(ui_Outdoor, 100, LV_PART_MAIN| LV_STATE_DEFAULT);
+
+ui_OutDoorTemp = lv_label_create(ui_Outdoor);
+lv_obj_set_width( ui_OutDoorTemp, 90);
 lv_obj_set_height( ui_OutDoorTemp, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_OutDoorTemp, -45 );
-lv_obj_set_y( ui_OutDoorTemp, -70 );
-lv_obj_set_align( ui_OutDoorTemp, LV_ALIGN_CENTER );
+lv_obj_set_x( ui_OutDoorTemp, 0 );
+lv_obj_set_y( ui_OutDoorTemp, 25 );
 lv_label_set_text(ui_OutDoorTemp,"12.0");
-lv_obj_set_style_text_font(ui_OutDoorTemp, &lv_font_montserrat_30, LV_PART_MAIN| LV_STATE_DEFAULT);
+lv_obj_set_style_text_font(ui_OutDoorTemp, &lv_font_montserrat_28, LV_PART_MAIN| LV_STATE_DEFAULT);
 
-ui_Time = lv_label_create(ui_Screen1);
+ui_HumidityOutdoor = lv_label_create(ui_Outdoor);
+lv_obj_set_width( ui_HumidityOutdoor, LV_SIZE_CONTENT);  /// 1
+lv_obj_set_height( ui_HumidityOutdoor, LV_SIZE_CONTENT);   /// 1
+lv_obj_set_x( ui_HumidityOutdoor, 0 );
+lv_obj_set_y( ui_HumidityOutdoor, 28 );
+lv_obj_set_align( ui_HumidityOutdoor, LV_ALIGN_CENTER );
+
+ui_cloudImage = lv_img_create(ui_Outdoor);
+lv_img_set_src(ui_cloudImage, &ui_img_57877210);
+lv_obj_set_width( ui_cloudImage, LV_SIZE_CONTENT);  /// -1
+lv_obj_set_height( ui_cloudImage, LV_SIZE_CONTENT);   /// -1
+lv_obj_set_x( ui_cloudImage, 0 );
+lv_obj_set_y( ui_cloudImage, -29 );
+lv_obj_set_align( ui_cloudImage, LV_ALIGN_CENTER );
+lv_obj_add_flag( ui_cloudImage, LV_OBJ_FLAG_ADV_HITTEST );   /// Flags
+lv_obj_clear_flag( ui_cloudImage, LV_OBJ_FLAG_SCROLLABLE );    /// Flags
+lv_img_set_zoom(ui_cloudImage,15);
+
+ui_DateTime = lv_obj_create(ui_Screen1);
+lv_obj_set_width( ui_DateTime, 120);
+lv_obj_set_height( ui_DateTime, 100);
+lv_obj_set_x( ui_DateTime, 199 );
+lv_obj_set_y( ui_DateTime, 9 );
+lv_obj_clear_flag( ui_DateTime, LV_OBJ_FLAG_SCROLLABLE );    /// Flags
+
+ui_Time = lv_label_create(ui_DateTime);
 lv_obj_set_width( ui_Time, LV_SIZE_CONTENT);  /// 1
 lv_obj_set_height( ui_Time, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_Time, 84 );
-lv_obj_set_y( ui_Time, -92 );
-lv_obj_set_align( ui_Time, LV_ALIGN_CENTER );
+lv_obj_set_x( ui_Time, 8 );
+lv_obj_set_y( ui_Time, 0 );
 lv_label_set_text(ui_Time,"22:14");
 lv_obj_set_style_text_font(ui_Time, &lv_font_montserrat_30, LV_PART_MAIN| LV_STATE_DEFAULT);
 
-ui_Date = lv_label_create(ui_Screen1);
+ui_Date = lv_label_create(ui_DateTime);
 lv_obj_set_width( ui_Date, LV_SIZE_CONTENT);  /// 1
 lv_obj_set_height( ui_Date, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_Date, 87 );
-lv_obj_set_y( ui_Date, -64 );
+lv_obj_set_x( ui_Date, -2 );
+lv_obj_set_y( ui_Date, 15 );
 lv_obj_set_align( ui_Date, LV_ALIGN_CENTER );
 lv_label_set_text(ui_Date,"Mon, 26 Jan");
 
-ui_Image1 = lv_img_create(ui_Screen1);
-lv_img_set_src(ui_Image1, &ui_img_1990249590);
-lv_obj_set_width( ui_Image1, LV_SIZE_CONTENT);  /// 32
-lv_obj_set_height( ui_Image1, LV_SIZE_CONTENT);   /// 32
-lv_obj_set_x( ui_Image1, -220 );
-lv_obj_set_y( ui_Image1, -240 );
-lv_obj_add_flag( ui_Image1, LV_OBJ_FLAG_ADV_HITTEST );   /// Flags
-lv_obj_clear_flag( ui_Image1, LV_OBJ_FLAG_SCROLLABLE );    /// Flags
-lv_img_set_zoom(ui_Image1,15);
+ui_Music = lv_obj_create(ui_Screen1);
+lv_obj_set_width( ui_Music, 160);
+lv_obj_set_height( ui_Music, 120);
+lv_obj_set_x( ui_Music, 2 );
+lv_obj_set_y( ui_Music, 117 );
+lv_obj_clear_flag( ui_Music, LV_OBJ_FLAG_SCROLLABLE );    /// Flags
+lv_obj_set_style_bg_color(ui_Music, lv_color_hex(0xA9F1AD), LV_PART_MAIN | LV_STATE_DEFAULT );
+lv_obj_set_style_bg_opa(ui_Music, 100, LV_PART_MAIN| LV_STATE_DEFAULT);
 
-ui_Image2 = lv_img_create(ui_Screen1);
-lv_img_set_src(ui_Image2, &ui_img_57877210);
-lv_obj_set_width( ui_Image2, LV_SIZE_CONTENT);  /// -1
-lv_obj_set_height( ui_Image2, LV_SIZE_CONTENT);   /// -1
-lv_obj_set_x( ui_Image2, -42 );
-lv_obj_set_y( ui_Image2, -103 );
-lv_obj_set_align( ui_Image2, LV_ALIGN_CENTER );
-lv_obj_add_flag( ui_Image2, LV_OBJ_FLAG_ADV_HITTEST );   /// Flags
-lv_obj_clear_flag( ui_Image2, LV_OBJ_FLAG_SCROLLABLE );    /// Flags
-lv_img_set_zoom(ui_Image2,15);
-
-ui_HumidityIndoor = lv_label_create(ui_Screen1);
-lv_obj_set_width( ui_HumidityIndoor, LV_SIZE_CONTENT);  /// 1
-lv_obj_set_height( ui_HumidityIndoor, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_HumidityIndoor, -123 );
-lv_obj_set_y( ui_HumidityIndoor, -40 );
-lv_obj_set_align( ui_HumidityIndoor, LV_ALIGN_CENTER );
-
-ui_HumidityOutdoor = lv_label_create(ui_Screen1);
-lv_obj_set_width( ui_HumidityOutdoor, LV_SIZE_CONTENT);  /// 1
-lv_obj_set_height( ui_HumidityOutdoor, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_HumidityOutdoor, -45 );
-lv_obj_set_y( ui_HumidityOutdoor, -40 );
-lv_obj_set_align( ui_HumidityOutdoor, LV_ALIGN_CENTER );
-
-ui_trackTitle = lv_label_create(ui_Screen1);
+ui_trackTitle = lv_label_create(ui_Music);
 lv_obj_set_width( ui_trackTitle, 145);
 lv_obj_set_height( ui_trackTitle, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_trackTitle, 7 );
-lv_obj_set_y( ui_trackTitle, 26 );
-lv_obj_set_align( ui_trackTitle, LV_ALIGN_LEFT_MID );
+lv_obj_set_x( ui_trackTitle, -5 );
+lv_obj_set_y( ui_trackTitle, 0 );
 lv_label_set_long_mode(ui_trackTitle,LV_LABEL_LONG_SCROLL);
 lv_label_set_text(ui_trackTitle,"Song Title");
 lv_obj_set_style_text_font(ui_trackTitle, &lv_font_montserrat_16, LV_PART_MAIN| LV_STATE_DEFAULT);
 
-ui_artistName = lv_label_create(ui_Screen1);
+ui_artistName = lv_label_create(ui_Music);
 lv_obj_set_width( ui_artistName, 145);
 lv_obj_set_height( ui_artistName, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_artistName, 7 );
-lv_obj_set_y( ui_artistName, 43 );
-lv_obj_set_align( ui_artistName, LV_ALIGN_LEFT_MID );
+lv_obj_set_x( ui_artistName, -5 );
+lv_obj_set_y( ui_artistName, 20 );
 lv_label_set_long_mode(ui_artistName,LV_LABEL_LONG_SCROLL);
 lv_label_set_text(ui_artistName,"Artist Name");
 lv_obj_set_style_text_font(ui_artistName, &lv_font_montserrat_14, LV_PART_MAIN| LV_STATE_DEFAULT);
 
-ui_Bar1 = lv_bar_create(ui_Screen1);
-lv_bar_set_value(ui_Bar1,25,LV_ANIM_OFF);
-lv_bar_set_start_value(ui_Bar1, 0, LV_ANIM_OFF);
-lv_obj_set_width( ui_Bar1, 139);
-lv_obj_set_height( ui_Bar1, 10);
-lv_obj_set_x( ui_Bar1, -83 );
-lv_obj_set_y( ui_Bar1, 74 );
-lv_obj_set_align( ui_Bar1, LV_ALIGN_CENTER );
+ui_progressBar = lv_bar_create(ui_Music);
+lv_bar_set_value(ui_progressBar,25,LV_ANIM_OFF);
+lv_bar_set_start_value(ui_progressBar, 0, LV_ANIM_OFF);
+lv_obj_set_width( ui_progressBar, 139);
+lv_obj_set_height( ui_progressBar, 10);
+lv_obj_set_x( ui_progressBar, -3 );
+lv_obj_set_y( ui_progressBar, 28 );
+lv_obj_set_align( ui_progressBar, LV_ALIGN_CENTER );
 
-ui_Label6 = lv_label_create(ui_Screen1);
-lv_obj_set_width( ui_Label6, LV_SIZE_CONTENT);  /// 1
-lv_obj_set_height( ui_Label6, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_Label6, 7 );
-lv_obj_set_y( ui_Label6, 60 );
-lv_obj_set_align( ui_Label6, LV_ALIGN_LEFT_MID );
-lv_label_set_text(ui_Label6,"00:00");
-lv_obj_set_style_text_font(ui_Label6, &lv_font_montserrat_12, LV_PART_MAIN| LV_STATE_DEFAULT);
+ui_elapsedTime = lv_label_create(ui_Music);
+lv_obj_set_width( ui_elapsedTime, LV_SIZE_CONTENT);  /// 1
+lv_obj_set_height( ui_elapsedTime, LV_SIZE_CONTENT);   /// 1
+lv_obj_set_x( ui_elapsedTime, -5 );
+lv_obj_set_y( ui_elapsedTime, 50 );
+lv_label_set_text(ui_elapsedTime,"00:00");
+lv_obj_set_style_text_font(ui_elapsedTime, &lv_font_montserrat_12, LV_PART_MAIN| LV_STATE_DEFAULT);
 
-ui_Label2 = lv_label_create(ui_Screen1);
-lv_obj_set_width( ui_Label2, LV_SIZE_CONTENT);  /// 1
-lv_obj_set_height( ui_Label2, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_Label2, 110 );
-lv_obj_set_y( ui_Label2, 60 );
-lv_obj_set_align( ui_Label2, LV_ALIGN_LEFT_MID );
-lv_label_set_text(ui_Label2,"00:00");
-lv_obj_set_style_text_font(ui_Label2, &lv_font_montserrat_12, LV_PART_MAIN| LV_STATE_DEFAULT);
+ui_duration = lv_label_create(ui_Music);
+lv_obj_set_width( ui_duration, LV_SIZE_CONTENT);  /// 1
+lv_obj_set_height( ui_duration, LV_SIZE_CONTENT);   /// 1
+lv_obj_set_x( ui_duration, 90 );
+lv_obj_set_y( ui_duration, 50 );
+lv_label_set_text(ui_duration,"00:00");
+lv_obj_set_style_text_font(ui_duration, &lv_font_montserrat_12, LV_PART_MAIN| LV_STATE_DEFAULT);
 
-ui_Label7 = lv_label_create(ui_Screen1);
-lv_obj_set_width( ui_Label7, LV_SIZE_CONTENT);  /// 1
-lv_obj_set_height( ui_Label7, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_Label7, 76 );
-lv_obj_set_y( ui_Label7, 18 );
-lv_obj_set_align( ui_Label7, LV_ALIGN_CENTER );
-lv_label_set_text(ui_Label7,"2 New Notifications");
+ui_Notifications = lv_obj_create(ui_Screen1);
+lv_obj_set_width( ui_Notifications, 160);
+lv_obj_set_height( ui_Notifications, 120);
+lv_obj_set_x( ui_Notifications, 159 );
+lv_obj_set_y( ui_Notifications, 116 );
+lv_obj_clear_flag( ui_Notifications, LV_OBJ_FLAG_SCROLLABLE );    /// Flags
+lv_obj_set_style_bg_color(ui_Notifications, lv_color_hex(0x59C4EF), LV_PART_MAIN | LV_STATE_DEFAULT );
+lv_obj_set_style_bg_opa(ui_Notifications, 100, LV_PART_MAIN| LV_STATE_DEFAULT);
 
-ui_notificationTitle = lv_label_create(ui_Screen1);
+ui_notificationCount = lv_label_create(ui_Notifications);
+lv_obj_set_width( ui_notificationCount, LV_SIZE_CONTENT);  /// 1
+lv_obj_set_height( ui_notificationCount, LV_SIZE_CONTENT);   /// 1
+lv_obj_set_x( ui_notificationCount, -5 );
+lv_obj_set_y( ui_notificationCount, 0 );
+lv_label_set_text(ui_notificationCount,"2 New Notifications");
+
+ui_notificationTitle = lv_label_create(ui_Notifications);
 lv_obj_set_width( ui_notificationTitle, 150);
 lv_obj_set_height( ui_notificationTitle, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_notificationTitle, 165 );
-lv_obj_set_y( ui_notificationTitle, 40 );
-lv_obj_set_align( ui_notificationTitle, LV_ALIGN_LEFT_MID );
+lv_obj_set_x( ui_notificationTitle, -5 );
+lv_obj_set_y( ui_notificationTitle, 20 );
 lv_label_set_long_mode(ui_notificationTitle,LV_LABEL_LONG_CLIP);
 
-ui_notificationSubtitle = lv_label_create(ui_Screen1);
+ui_notificationSubtitle = lv_label_create(ui_Notifications);
 lv_obj_set_width( ui_notificationSubtitle, 150);
 lv_obj_set_height( ui_notificationSubtitle, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_notificationSubtitle, 164 );
-lv_obj_set_y( ui_notificationSubtitle, 173 );
+lv_obj_set_x( ui_notificationSubtitle, -5 );
+lv_obj_set_y( ui_notificationSubtitle, 35 );
 lv_label_set_text(ui_notificationSubtitle,"Message");
 lv_obj_set_style_text_font(ui_notificationSubtitle, &lv_font_montserrat_12, LV_PART_MAIN| LV_STATE_DEFAULT);
 
@@ -212,25 +199,25 @@ void ui_Screen1_screen_destroy(void)
 
 // NULL screen variables
 ui_Screen1= NULL;
-ui_Container1= NULL;
-ui_Container2= NULL;
-ui_Container3= NULL;
-ui_Container4= NULL;
-ui_Container5= NULL;
+ui_Indoor= NULL;
 ui_IndoorTemp= NULL;
+ui_HumidityIndoor= NULL;
+ui_homeImage= NULL;
+ui_Outdoor= NULL;
 ui_OutDoorTemp= NULL;
+ui_HumidityOutdoor= NULL;
+ui_cloudImage= NULL;
+ui_DateTime= NULL;
 ui_Time= NULL;
 ui_Date= NULL;
-ui_Image1= NULL;
-ui_Image2= NULL;
-ui_HumidityIndoor= NULL;
-ui_HumidityOutdoor= NULL;
+ui_Music= NULL;
 ui_trackTitle= NULL;
 ui_artistName= NULL;
-ui_Bar1= NULL;
-ui_Label6= NULL;
-ui_Label2= NULL;
-ui_Label7= NULL;
+ui_progressBar= NULL;
+ui_elapsedTime= NULL;
+ui_duration= NULL;
+ui_Notifications= NULL;
+ui_notificationCount= NULL;
 ui_notificationTitle= NULL;
 ui_notificationSubtitle= NULL;
 
