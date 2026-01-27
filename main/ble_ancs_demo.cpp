@@ -28,7 +28,9 @@
 
 #include "apple_media_service.h"
 #include "display_c.h"
+#include "display.h"
 #include "ui.h"
+#include <Wire.h>
 
 #define BLE_AMS_TAG "AMS"
 #define BLE_ANCS_TAG "BLE_ANCS"
@@ -77,6 +79,19 @@ esp_timer_handle_t cts_timer;
 const esp_timer_create_args_t cts_timer_args = {
     .callback = &cts_timer_callback,
     .name = "cts_timer"};
+
+// SHT41 Temperature Sensor constants and variables
+#define SHT41_I2C_ADDR 0x44
+#define SHT41_CMD_MEASURE_HIGH_PRECISION 0xFD
+#define SHT41_CMD_SOFT_RESET 0x94
+
+static void sht41_timer_callback(void *arg);
+esp_timer_handle_t sht41_timer;
+float current_temperature = 0.0f;
+
+const esp_timer_create_args_t sht41_timer_args = {
+    .callback = &sht41_timer_callback,
+    .name = "sht41_timer"};
 
 const esp_timer_create_args_t periodic_timer_args = {
     .callback = &periodic_timer_callback,
@@ -355,6 +370,59 @@ const char* get_day_name(uint8_t day) {
   // For simplicity, just return "Mon" for now since we don't have day of week
   // In a real implementation, you'd calculate this from the date
   return "Mon";
+}
+
+// SHT41 Temperature Sensor functions
+float read_sht41_temperature() {
+  Wire.begin(16, 15); // SDA = GPIO16, SCL = GPIO15
+  Wire.beginTransmission(SHT41_I2C_ADDR);
+  Wire.write(SHT41_CMD_MEASURE_HIGH_PRECISION);
+  if (Wire.endTransmission() != 0) {
+    ESP_LOGE(BLE_ANCS_TAG, "SHT41 measurement command failed");
+    return -999.0f;
+  }
+  
+  // Wait for measurement to complete (typically 8-10ms for high precision)
+  vTaskDelay(pdMS_TO_TICKS(15));
+  
+  // Read 6 bytes: temperature (2 bytes) + CRC, humidity (2 bytes) + CRC
+  Wire.requestFrom(SHT41_I2C_ADDR, 6);
+  if (Wire.available() < 6) {
+    ESP_LOGE(BLE_ANCS_TAG, "SHT41 read failed - not enough data");
+    return -999.0f;
+  }
+  
+  uint8_t data[6];
+  for (int i = 0; i < 6; i++) {
+    data[i] = Wire.read();
+  }
+  
+  // Convert temperature data
+  uint16_t temp_raw = (data[0] << 8) | data[1];
+  float temperature = -45.0f + 175.0f * ((float)temp_raw / 65535.0f);
+  
+  ESP_LOGI(BLE_ANCS_TAG, "SHT41 Temperature: %.2f°C", temperature);
+  return temperature;
+}
+
+static void sht41_timer_callback(void *arg) {
+  ESP_LOGI(BLE_ANCS_TAG, "SHT41 timer callback triggered");
+  // Read temperature every 30 seconds
+  float temperature = read_sht41_temperature();
+  if (temperature != -999.0f) {
+    current_temperature = temperature;
+    
+    // Update UI with temperature
+    if (lvgl_mutex != NULL &&
+        xSemaphoreTake(lvgl_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
+      char temp_str[16];
+      sprintf(temp_str, "%.1f°C", current_temperature);
+      lv_label_set_text(ui_IndoorTemp, temp_str);
+      xSemaphoreGive(lvgl_mutex);
+    } else {
+      ESP_LOGE(BLE_ANCS_TAG, "Failed to take LVGL mutex in SHT41 callback");
+    }
+  }
 }
 
 static void gap_event_handler(esp_gap_ble_cb_event_t event,
@@ -973,6 +1041,7 @@ static void esp_gattc_cb(esp_gattc_cb_event_t event, esp_gatt_if_t gattc_if,
 void init_timer(void) {
   ESP_ERROR_CHECK(esp_timer_create(&periodic_timer_args, &periodic_timer));
   ESP_ERROR_CHECK(esp_timer_create(&cts_timer_args, &cts_timer));
+  ESP_ERROR_CHECK(esp_timer_create(&sht41_timer_args, &sht41_timer));
 }
 
 void gui_task(void *pvParameters) {
@@ -1072,6 +1141,9 @@ extern "C" void app_main(void) {
   display_init();
   ui_init();
 
+  // Initialize I2C for SHT41 sensor
+  Wire.begin(I2C_SDA, I2C_SCL);
+
   // Set ANCS callbacks
   notification_callback = notificationCallback;
   data_source_callback = dataSourceCallback;
@@ -1085,6 +1157,10 @@ extern "C" void app_main(void) {
 
   // init timer
   init_timer();
+
+  // Start SHT41 temperature reading timer (every 30 seconds)
+  ESP_LOGI(BLE_ANCS_TAG, "Starting SHT41 timer");
+  esp_timer_start_periodic(sht41_timer, 30000000);
 
   ESP_ERROR_CHECK(esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT));
 
