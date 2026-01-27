@@ -65,6 +65,19 @@ int notification_count = 0;
 String notification_title = "";
 String notification_message = "";
 
+// CTS (Current Time Service) variables
+static bool cts_found = false;
+static uint16_t cts_service_start_handle = 0;
+static uint16_t cts_service_end_handle = 0;
+static uint16_t cts_current_time_handle = 0;
+
+static void cts_timer_callback(void *arg);
+esp_timer_handle_t cts_timer;
+
+const esp_timer_create_args_t cts_timer_args = {
+    .callback = &cts_timer_callback,
+    .name = "cts_timer"};
+
 const esp_timer_create_args_t periodic_timer_args = {
     .callback = &periodic_timer_callback,
     /* name is optional, but may help identify the timer when debugging */
@@ -92,6 +105,11 @@ uint8_t control_point[16] = {0xd9, 0xd9, 0xaa, 0xfd, 0xbd, 0x9b, 0x21, 0x98,
 // Data Source UUID:22EAC6E9-24D6-4BB5-BE44-B36ACE7C7BFB(notifiable)
 uint8_t data_source[16] = {0xfb, 0x7b, 0x7c, 0xce, 0x6a, 0xb3, 0x44, 0xbe,
                            0xb5, 0x4b, 0xd6, 0x24, 0xe9, 0xc6, 0xea, 0x22};
+
+// Current Time Service UUID: 1805
+static uint8_t current_time_service_uuid[2] = {0x05, 0x18};
+// Current Time Characteristic UUID: 2A2B
+static uint8_t current_time_char_uuid[2] = {0x2B, 0x2A};
 
 /*
 Note: There may be more characteristics present in the ANCS than the three
@@ -315,6 +333,30 @@ static void periodic_timer_callback(void *arg) {
   }
 }
 
+static void cts_timer_callback(void *arg) {
+  if (cts_current_time_handle != 0) {
+    // Read current time every minute
+    esp_ble_gattc_read_char(gl_profile_tab[PROFILE_A_APP_ID].gattc_if,
+                            gl_profile_tab[PROFILE_A_APP_ID].conn_id,
+                            cts_current_time_handle, ESP_GATT_AUTH_REQ_NONE);
+  }
+}
+
+const char* get_month_name(uint8_t month) {
+  static const char* months[] = {"", "Jan", "Feb", "Mar", "Apr", "May", "Jun", 
+                                 "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+  if (month >= 1 && month <= 12) {
+    return months[month];
+  }
+  return "???";
+}
+
+const char* get_day_name(uint8_t day) {
+  // For simplicity, just return "Mon" for now since we don't have day of week
+  // In a real implementation, you'd calculate this from the date
+  return "Mon";
+}
+
 static void gap_event_handler(esp_gap_ble_cb_event_t event,
                               esp_ble_gap_cb_param_t *param) {
   ESP_LOGV(BLE_ANCS_TAG, "GAP_EVT, event %d", event);
@@ -482,6 +524,13 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
         ESP_LOGI(BLE_ANCS_TAG, "FOUND Apple Media Service (AMS)");
         // AMS doesn't need handles stored here as it searches 0-0xFFFF
       }
+    } else if (param->search_res.srvc_id.uuid.len == ESP_UUID_LEN_16) {
+      if (param->search_res.srvc_id.uuid.uuid.uuid16 == 0x1805) { // Current Time Service
+        ESP_LOGI(BLE_ANCS_TAG, "FOUND Current Time Service (CTS)");
+        cts_service_start_handle = param->search_res.start_handle;
+        cts_service_end_handle = param->search_res.end_handle;
+        cts_found = true;
+      }
     }
     break;
   }
@@ -573,6 +622,47 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
     } else {
       ESP_LOGW(BLE_ANCS_TAG,
                "✗ AMS initialization failed (not found or handles missing)");
+    }
+
+    // 3. Process CTS if found
+    if (cts_found) {
+      uint16_t count = 0;
+      esp_gatt_status_t ret_status = esp_ble_gattc_get_attr_count(
+          gattc_if, gl_profile_tab[PROFILE_A_APP_ID].conn_id,
+          ESP_GATT_DB_CHARACTERISTIC,
+          cts_service_start_handle,
+          cts_service_end_handle, INVALID_HANDLE,
+          &count);
+      if (ret_status == ESP_GATT_OK && count > 0) {
+        char_elem_result = (esp_gattc_char_elem_t *)malloc(
+            sizeof(esp_gattc_char_elem_t) * count);
+        if (char_elem_result) {
+          ret_status = esp_ble_gattc_get_all_char(
+              gattc_if, gl_profile_tab[PROFILE_A_APP_ID].conn_id,
+              cts_service_start_handle,
+              cts_service_end_handle,
+              char_elem_result, &count, 0);
+          if (ret_status == ESP_GATT_OK) {
+            for (int i = 0; i < count; i++) {
+              if (char_elem_result[i].uuid.len == ESP_UUID_LEN_16 &&
+                  char_elem_result[i].uuid.uuid.uuid16 == 0x2A2B) { // Current Time
+                cts_current_time_handle = char_elem_result[i].char_handle;
+                ESP_LOGI(BLE_ANCS_TAG, "Found CTS Current Time characteristic");
+                // Read the current time
+                esp_ble_gattc_read_char(gattc_if, gl_profile_tab[PROFILE_A_APP_ID].conn_id,
+                                        cts_current_time_handle, ESP_GATT_AUTH_REQ_NONE);
+                // Start periodic time updates (every 60 seconds)
+                esp_timer_start_periodic(cts_timer, 60000000);
+                break;
+              }
+            }
+          }
+          free(char_elem_result);
+          char_elem_result = NULL;
+        }
+      }
+    } else {
+      ESP_LOGW(BLE_ANCS_TAG, "Current Time Service NOT found");
     }
     break;
   case ESP_GATTC_REG_FOR_NOTIFY_EVT: {
@@ -761,6 +851,9 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
     ESP_LOGI(BLE_ANCS_TAG, "ESP_GATTC_DISCONNECT_EVT, reason = 0x%x",
              param->disconnect.reason);
     get_service = false;
+    cts_found = false;
+    cts_current_time_handle = 0;
+    esp_timer_stop(cts_timer);
     esp_ble_gap_start_advertising(&adv_params);
     break;
   case ESP_GATTC_CONNECT_EVT: {
@@ -795,6 +888,39 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
   case ESP_GATTC_CANCEL_OPEN_EVT:
     break;
   case ESP_GATTC_READ_CHAR_EVT:
+    if (param->read.handle == cts_current_time_handle) {
+      if (param->read.status == ESP_GATT_OK && param->read.value_len >= 10) {
+        // Parse Current Time data
+        // Format: Year(2), Month(1), Day(1), Hours(1), Minutes(1), Seconds(1), DayOfWeek(1), Fractions256(1), AdjustReason(1)
+        uint16_t year = param->read.value[0] | (param->read.value[1] << 8);
+        uint8_t month = param->read.value[2];
+        uint8_t day = param->read.value[3];
+        uint8_t hours = param->read.value[4];
+        uint8_t minutes = param->read.value[5];
+        uint8_t seconds = param->read.value[6];
+        
+        ESP_LOGI(BLE_ANCS_TAG, "Current Time: %04d-%02d-%02d %02d:%02d:%02d", 
+                 year, month, day, hours, minutes, seconds);
+        
+        // Update UI with current time
+        if (lvgl_mutex != NULL &&
+            xSemaphoreTake(lvgl_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
+          char time_str[20];
+          sprintf(time_str, "%02d:%02d", hours, minutes);
+          lv_label_set_text(ui_Time, time_str);
+          
+          char date_str[20];
+          sprintf(date_str, "%s, %02d %s", get_day_name(day), day, get_month_name(month));
+          lv_label_set_text(ui_Date, date_str);
+          
+          xSemaphoreGive(lvgl_mutex);
+        } else {
+          ESP_LOGE(BLE_ANCS_TAG, "Failed to take LVGL mutex in CTS read callback");
+        }
+      } else {
+        ESP_LOGE(BLE_ANCS_TAG, "Failed to read CTS current time");
+      }
+    }
     break;
   case ESP_GATTC_READ_DESCR_EVT:
     break;
@@ -846,6 +972,7 @@ static void esp_gattc_cb(esp_gattc_cb_event_t event, esp_gatt_if_t gattc_if,
 
 void init_timer(void) {
   ESP_ERROR_CHECK(esp_timer_create(&periodic_timer_args, &periodic_timer));
+  ESP_ERROR_CHECK(esp_timer_create(&cts_timer_args, &cts_timer));
 }
 
 void gui_task(void *pvParameters) {

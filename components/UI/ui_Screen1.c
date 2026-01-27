@@ -134,19 +134,21 @@ lv_obj_set_y( ui_HumidityOutdoor, -40 );
 lv_obj_set_align( ui_HumidityOutdoor, LV_ALIGN_CENTER );
 
 ui_trackTitle = lv_label_create(ui_Screen1);
-lv_obj_set_width( ui_trackTitle, LV_SIZE_CONTENT);  /// 1
+lv_obj_set_width( ui_trackTitle, 145);
 lv_obj_set_height( ui_trackTitle, LV_SIZE_CONTENT);   /// 1
 lv_obj_set_x( ui_trackTitle, 7 );
-lv_obj_set_y( ui_trackTitle, 138 );
+lv_obj_set_y( ui_trackTitle, 26 );
+lv_obj_set_align( ui_trackTitle, LV_ALIGN_LEFT_MID );
 lv_label_set_long_mode(ui_trackTitle,LV_LABEL_LONG_SCROLL);
 lv_label_set_text(ui_trackTitle,"Song Title");
 lv_obj_set_style_text_font(ui_trackTitle, &lv_font_montserrat_16, LV_PART_MAIN| LV_STATE_DEFAULT);
 
 ui_artistName = lv_label_create(ui_Screen1);
-lv_obj_set_width( ui_artistName, LV_SIZE_CONTENT);  /// 1
+lv_obj_set_width( ui_artistName, 145);
 lv_obj_set_height( ui_artistName, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_artistName, 8 );
-lv_obj_set_y( ui_artistName, 156 );
+lv_obj_set_x( ui_artistName, 7 );
+lv_obj_set_y( ui_artistName, 43 );
+lv_obj_set_align( ui_artistName, LV_ALIGN_LEFT_MID );
 lv_label_set_long_mode(ui_artistName,LV_LABEL_LONG_SCROLL);
 lv_label_set_text(ui_artistName,"Artist Name");
 lv_obj_set_style_text_font(ui_artistName, &lv_font_montserrat_14, LV_PART_MAIN| LV_STATE_DEFAULT);
@@ -163,18 +165,18 @@ lv_obj_set_align( ui_Bar1, LV_ALIGN_CENTER );
 ui_Label6 = lv_label_create(ui_Screen1);
 lv_obj_set_width( ui_Label6, LV_SIZE_CONTENT);  /// 1
 lv_obj_set_height( ui_Label6, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_Label6, -138 );
+lv_obj_set_x( ui_Label6, 7 );
 lv_obj_set_y( ui_Label6, 60 );
-lv_obj_set_align( ui_Label6, LV_ALIGN_CENTER );
+lv_obj_set_align( ui_Label6, LV_ALIGN_LEFT_MID );
 lv_label_set_text(ui_Label6,"00:00");
 lv_obj_set_style_text_font(ui_Label6, &lv_font_montserrat_12, LV_PART_MAIN| LV_STATE_DEFAULT);
 
 ui_Label2 = lv_label_create(ui_Screen1);
 lv_obj_set_width( ui_Label2, LV_SIZE_CONTENT);  /// 1
 lv_obj_set_height( ui_Label2, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_Label2, -30 );
+lv_obj_set_x( ui_Label2, 110 );
 lv_obj_set_y( ui_Label2, 60 );
-lv_obj_set_align( ui_Label2, LV_ALIGN_CENTER );
+lv_obj_set_align( ui_Label2, LV_ALIGN_LEFT_MID );
 lv_label_set_text(ui_Label2,"00:00");
 lv_obj_set_style_text_font(ui_Label2, &lv_font_montserrat_12, LV_PART_MAIN| LV_STATE_DEFAULT);
 
@@ -187,18 +189,20 @@ lv_obj_set_align( ui_Label7, LV_ALIGN_CENTER );
 lv_label_set_text(ui_Label7,"2 New Notifications");
 
 ui_notificationTitle = lv_label_create(ui_Screen1);
-lv_obj_set_width( ui_notificationTitle, LV_SIZE_CONTENT);  /// 1
+lv_obj_set_width( ui_notificationTitle, 150);
 lv_obj_set_height( ui_notificationTitle, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_notificationTitle, 20 );
-lv_obj_set_y( ui_notificationTitle, 45 );
-lv_obj_set_align( ui_notificationTitle, LV_ALIGN_CENTER );
+lv_obj_set_x( ui_notificationTitle, 165 );
+lv_obj_set_y( ui_notificationTitle, 40 );
+lv_obj_set_align( ui_notificationTitle, LV_ALIGN_LEFT_MID );
+lv_label_set_long_mode(ui_notificationTitle,LV_LABEL_LONG_CLIP);
 
 ui_notificationSubtitle = lv_label_create(ui_Screen1);
-lv_obj_set_width( ui_notificationSubtitle, LV_SIZE_CONTENT);  /// 1
+lv_obj_set_width( ui_notificationSubtitle, 150);
 lv_obj_set_height( ui_notificationSubtitle, LV_SIZE_CONTENT);   /// 1
-lv_obj_set_x( ui_notificationSubtitle, 21 );
-lv_obj_set_y( ui_notificationSubtitle, 69 );
-lv_obj_set_align( ui_notificationSubtitle, LV_ALIGN_CENTER );
+lv_obj_set_x( ui_notificationSubtitle, 164 );
+lv_obj_set_y( ui_notificationSubtitle, 173 );
+lv_label_set_text(ui_notificationSubtitle,"Message");
+lv_obj_set_style_text_font(ui_notificationSubtitle, &lv_font_montserrat_12, LV_PART_MAIN| LV_STATE_DEFAULT);
 
 }
 
