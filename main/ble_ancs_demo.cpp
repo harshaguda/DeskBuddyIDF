@@ -61,6 +61,10 @@ unsigned long initialFreeHeap = 0;
 AppleMediaService::MediaInformation media_info;
 SemaphoreHandle_t lvgl_mutex = NULL;
 
+int notification_count = 0;
+String notification_title = "";
+String notification_message = "";
+
 const esp_timer_create_args_t periodic_timer_args = {
     .callback = &periodic_timer_callback,
     /* name is optional, but may help identify the timer when debugging */
@@ -869,6 +873,46 @@ void ams_task(void *pvParameters) {
   }
 }
 
+void notificationCallback(uint8_t event_id, uint8_t category_id, uint8_t category_count) {
+  if (event_id == EventIDNotificationAdded) {
+    notification_count = category_count;
+  } else if (event_id == EventIDNotificationRemoved) {
+    notification_count = category_count;
+  }
+  // Update UI
+  if (lvgl_mutex != NULL &&
+      xSemaphoreTake(lvgl_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
+    char count_str[20];
+    sprintf(count_str, "%d New Notifications", notification_count);
+    lv_label_set_text(ui_Label7, count_str);
+    xSemaphoreGive(lvgl_mutex);
+  } else {
+    ESP_LOGE(BLE_ANCS_TAG, "Failed to take LVGL mutex in notification callback");
+  }
+}
+
+void dataSourceCallback(uint32_t notification_uid, uint8_t attribute_id, uint8_t *data, uint16_t len) {
+  if (attribute_id == NotificationAttributeIDTitle) {
+    notification_title = String((char*)data, len);
+    if (lvgl_mutex != NULL &&
+        xSemaphoreTake(lvgl_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
+      lv_label_set_text(ui_notificationTitle, notification_title.c_str());
+      xSemaphoreGive(lvgl_mutex);
+    } else {
+      ESP_LOGE(BLE_ANCS_TAG, "Failed to take LVGL mutex in data source callback");
+    }
+  } else if (attribute_id == NotificationAttributeIDMessage) {
+    notification_message = String((char*)data, len);
+    if (lvgl_mutex != NULL &&
+        xSemaphoreTake(lvgl_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
+      lv_label_set_text(ui_notificationSubtitle, notification_message.c_str());
+      xSemaphoreGive(lvgl_mutex);
+    } else {
+      ESP_LOGE(BLE_ANCS_TAG, "Failed to take LVGL mutex in data source callback");
+    }
+  }
+}
+
 void onDataUpdateCallback() {
   media_info = AppleMediaService::GetMediaInformation();
   ESP_LOGI(BLE_ANCS_TAG, "Media info updated. Artist: %s, Title: %s, State: %d",
@@ -900,6 +944,10 @@ extern "C" void app_main(void) {
 
   display_init();
   ui_init();
+
+  // Set ANCS callbacks
+  notification_callback = notificationCallback;
+  data_source_callback = dataSourceCallback;
 
   lvgl_mutex = xSemaphoreCreateMutex();
   if (lvgl_mutex == NULL) {

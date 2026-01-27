@@ -12,6 +12,9 @@
 
 #define BLE_ANCS_TAG  "BLE_ANCS"
 
+notification_callback_t notification_callback = NULL;
+data_source_callback_t data_source_callback = NULL;
+
 /*
 | EventID(1 Byte) | EventFlags(1 Byte) | CategoryID(1 Byte) | CategoryCount(1 Byte) | NotificationUID(4 Bytes) |
 
@@ -115,6 +118,10 @@ void esp_receive_apple_notification_source(uint8_t *message, uint16_t message_le
     uint8_t CategoryCount = message[3];
     uint32_t NotificationUID = (message[4]) | (message[5]<< 8) | (message[6]<< 16) | (message[7] << 24);
     ESP_LOGI(BLE_ANCS_TAG, "EventID:%s EventFlags:0x%x CategoryID:%s CategoryCount:%d NotificationUID:%" PRIu32, EventIDS, EventFlags, Cidstr, CategoryCount, NotificationUID);
+
+    if (notification_callback) {
+        notification_callback(EventID, CategoryID, CategoryCount);
+    }
 }
 
 void esp_receive_apple_data_source(uint8_t *message, uint16_t message_len)
@@ -151,31 +158,58 @@ void esp_receive_apple_data_source(uint8_t *message, uint16_t message_len)
                 {
                     case NotificationAttributeIDAppIdentifier:
                         ESP_LOG_BUFFER_CHAR("Identifier", &attrs[3], len);
+                        if (data_source_callback) {
+                            data_source_callback(NotificationUID, AttributeID, &attrs[3], len);
+                        }
                         break;
                     case NotificationAttributeIDTitle:
                         ESP_LOG_BUFFER_CHAR("Title", &attrs[3], len);
+                        if (data_source_callback) {
+                            data_source_callback(NotificationUID, AttributeID, &attrs[3], len);
+                        }
                         break;
                     case NotificationAttributeIDSubtitle:
                         ESP_LOG_BUFFER_CHAR("Subtitle", &attrs[3], len);
+                        if (data_source_callback) {
+                            data_source_callback(NotificationUID, AttributeID, &attrs[3], len);
+                        }
                         break;
                     case NotificationAttributeIDMessage:
                         ESP_LOG_BUFFER_CHAR("Message", &attrs[3], len);
+                        if (data_source_callback) {
+                            data_source_callback(NotificationUID, AttributeID, &attrs[3], len);
+                        }
                         break;
                     case NotificationAttributeIDMessageSize:
                         ESP_LOG_BUFFER_CHAR("MessageSize", &attrs[3], len);
+                        if (data_source_callback) {
+                            data_source_callback(NotificationUID, AttributeID, &attrs[3], len);
+                        }
                         break;
                     case NotificationAttributeIDDate:
                         //yyyyMMdd'T'HHmmSS
                         ESP_LOG_BUFFER_CHAR("Date", &attrs[3], len);
+                        if (data_source_callback) {
+                            data_source_callback(NotificationUID, AttributeID, &attrs[3], len);
+                        }
                         break;
                     case NotificationAttributeIDPositiveActionLabel:
                         ESP_LOG_BUFFER_HEX("PActionLabel", &attrs[3], len);
+                        if (data_source_callback) {
+                            data_source_callback(NotificationUID, AttributeID, &attrs[3], len);
+                        }
                         break;
                     case NotificationAttributeIDNegativeActionLabel:
                         ESP_LOG_BUFFER_HEX("NActionLabel", &attrs[3], len);
+                        if (data_source_callback) {
+                            data_source_callback(NotificationUID, AttributeID, &attrs[3], len);
+                        }
                         break;
                     default:
                         ESP_LOG_BUFFER_HEX("unknownAttributeID", &attrs[3], len);
+                        if (data_source_callback) {
+                            data_source_callback(NotificationUID, AttributeID, &attrs[3], len);
+                        }
                         break;
                 }
 

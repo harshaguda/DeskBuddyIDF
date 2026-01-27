@@ -114,6 +114,11 @@ typedef enum {
 
 #define ESP_NOTIFICATIONUID_LEN   4
 
+typedef void (*notification_callback_t)(uint8_t event_id, uint8_t category_id, uint8_t category_count);
+typedef void (*data_source_callback_t)(uint32_t notification_uid, uint8_t attribute_id, uint8_t *data, uint16_t len);
+
+extern notification_callback_t notification_callback;
+extern data_source_callback_t data_source_callback;
 
 char *EventID_to_String(uint8_t EventID);
 char *CategoryID_to_String(uint8_t CategoryID);
