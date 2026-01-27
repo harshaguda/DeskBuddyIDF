@@ -22,15 +22,19 @@
 #include "esp_gatt_defs.h"
 #include "esp_gattc_api.h"
 #include "esp_gatts_api.h"
-#include "esp_timer.h"
-
-#include <Arduino.h>
+#include "esp_coexist.h"
+#include "esp_http_client.h"
+#include "esp_wifi.h"
+#include "esp_event.h"
+#include "nvs_flash.h"
+#include <string.h>
 
 #include "apple_media_service.h"
 #include "display_c.h"
 #include "display.h"
 #include "ui.h"
 #include <Wire.h>
+#include "secrets.h"
 
 #define BLE_AMS_TAG "AMS"
 #define BLE_ANCS_TAG "BLE_ANCS"
@@ -73,12 +77,44 @@ static uint16_t cts_service_start_handle = 0;
 static uint16_t cts_service_end_handle = 0;
 static uint16_t cts_current_time_handle = 0;
 
+float outdoor_temperature = 0.0f;
+
+// Weather API variables
+#define WEATHER_UPDATE_INTERVAL_MS (600 * 1000)  // 1 minute for testing
+static void weather_timer_callback(void *arg);
+esp_timer_handle_t weather_timer;
+bool wifi_connected = false;
+
+// WiFi reconnection variables
+static int wifi_retry_count = 0;
+static const int WIFI_MAX_RETRY = 5;
+static const int WIFI_RETRY_DELAY_MS = 5000;  // 5 seconds base delay
+static void wifi_reconnect_timer_callback(void *arg);
+esp_timer_handle_t wifi_reconnect_timer;
+
+const esp_timer_create_args_t wifi_reconnect_timer_args = {
+    .callback = &wifi_reconnect_timer_callback,
+    .arg = NULL,
+    .dispatch_method = ESP_TIMER_TASK,
+    .name = "wifi_reconnect_timer",
+    .skip_unhandled_events = false};
+
+const esp_timer_create_args_t weather_timer_args = {
+    .callback = &weather_timer_callback,
+    .arg = NULL,
+    .dispatch_method = ESP_TIMER_TASK,
+    .name = "weather_timer",
+    .skip_unhandled_events = false};
+
 static void cts_timer_callback(void *arg);
 esp_timer_handle_t cts_timer;
 
 const esp_timer_create_args_t cts_timer_args = {
     .callback = &cts_timer_callback,
-    .name = "cts_timer"};
+    .arg = NULL,
+    .dispatch_method = ESP_TIMER_TASK,
+    .name = "cts_timer",
+    .skip_unhandled_events = false};
 
 // SHT41 Temperature Sensor constants and variables
 #define SHT41_I2C_ADDR 0x44
@@ -91,12 +127,18 @@ float current_temperature = 0.0f;
 
 const esp_timer_create_args_t sht41_timer_args = {
     .callback = &sht41_timer_callback,
-    .name = "sht41_timer"};
+    .arg = NULL,
+    .dispatch_method = ESP_TIMER_TASK,
+    .name = "sht41_timer",
+    .skip_unhandled_events = false};
 
 const esp_timer_create_args_t periodic_timer_args = {
     .callback = &periodic_timer_callback,
+    .arg = NULL,
+    .dispatch_method = ESP_TIMER_TASK,
     /* name is optional, but may help identify the timer when debugging */
-    .name = "periodic"};
+    .name = "periodic",
+    .skip_unhandled_events = false};
 
 struct data_source_buffer {
   uint8_t buffer[1024];
@@ -425,6 +467,300 @@ static void sht41_timer_callback(void *arg) {
   }
 }
 
+static void wifi_reconnect_timer_callback(void *arg) {
+    ESP_LOGI(BLE_ANCS_TAG, "WiFi reconnect timer triggered, attempting connection...");
+    esp_wifi_connect();
+}
+
+// Weather API functions
+esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
+    static char *output_buffer;  // Buffer to store response of http request from event handler
+    static int output_len;       // Stores number of bytes read
+    switch(evt->event_id) {
+        case HTTP_EVENT_ERROR:
+            ESP_LOGD(BLE_ANCS_TAG, "HTTP_EVENT_ERROR");
+            break;
+        case HTTP_EVENT_ON_CONNECTED:
+            ESP_LOGD(BLE_ANCS_TAG, "HTTP_EVENT_ON_CONNECTED");
+            output_len = 0;  // Reset length for new request
+            break;
+        case HTTP_EVENT_HEADER_SENT:
+            ESP_LOGD(BLE_ANCS_TAG, "HTTP_EVENT_HEADER_SENT");
+            break;
+        case HTTP_EVENT_ON_HEADER:
+            ESP_LOGD(BLE_ANCS_TAG, "HTTP_EVENT_ON_HEADER, key=%s, value=%s", evt->header_key, evt->header_value);
+            break;
+        case HTTP_EVENT_ON_DATA:
+            ESP_LOGD(BLE_ANCS_TAG, "HTTP_EVENT_ON_DATA, len=%d", evt->data_len);
+            /*
+             *  Check for chunked encoding is added as the URL for chunked encoding used in this example returns binary data.
+             *  However, event handler can also be used in case chunked encoding is used.
+             */
+            if (!esp_http_client_is_chunked_response(evt->client)) {
+                // If user_data buffer is configured, copy the response into the buffer
+                if (evt->user_data) {
+                    memcpy((char*)evt->user_data + output_len, evt->data, evt->data_len);
+                    output_len += evt->data_len;
+                } else {
+                    if (output_buffer == NULL) {
+                        output_buffer = (char *) malloc(esp_http_client_get_content_length(evt->client));
+                        output_len = 0;
+                        if (output_buffer == NULL) {
+                            ESP_LOGE(BLE_ANCS_TAG, "Failed to allocate memory for output buffer");
+                            return ESP_FAIL;
+                        }
+                    }
+                    memcpy(output_buffer + output_len, evt->data, evt->data_len);
+                }
+                output_len += evt->data_len;
+            }
+            break;
+        case HTTP_EVENT_ON_FINISH:
+            ESP_LOGD(BLE_ANCS_TAG, "HTTP_EVENT_ON_FINISH");
+            // Null terminate the buffer if user_data was provided
+            if (evt->user_data) {
+                ((char*)evt->user_data)[output_len] = '\0';
+            }
+            if (output_buffer != NULL) {
+                // Response is accumulated in output_buffer. Uncomment the below line to print the accumulated response.
+                // ESP_LOG_BUFFER_HEX(BLE_ANCS_TAG, output_buffer, output_len);
+                free(output_buffer);
+                output_buffer = NULL;
+            }
+            output_len = 0;
+            break;
+        case HTTP_EVENT_REDIRECT:
+            ESP_LOGD(BLE_ANCS_TAG, "HTTP_EVENT_REDIRECT");
+            break;
+        case HTTP_EVENT_DISCONNECTED:
+            ESP_LOGI(BLE_ANCS_TAG, "HTTP_EVENT_DISCONNECTED");
+            int mbedtls_err = 0;
+            esp_err_t err = esp_http_client_get_and_clear_last_tls_error(evt->client, &mbedtls_err, NULL);
+            if (err != 0) {
+                ESP_LOGI(BLE_ANCS_TAG, "Last esp error code: 0x%x", err);
+                ESP_LOGI(BLE_ANCS_TAG, "Last mbedtls failure: 0x%x", mbedtls_err);
+            }
+            if (output_buffer != NULL) {
+                free(output_buffer);
+                output_buffer = NULL;
+            }
+            output_len = 0;
+            break;
+    }
+    return ESP_OK;
+}
+
+void fetch_weather_data() {
+    ESP_LOGI(BLE_ANCS_TAG, "fetch_weather_data() called");
+    if (!wifi_connected) {
+        ESP_LOGW(BLE_ANCS_TAG, "WiFi not connected, skipping weather update");
+        return;
+    }
+
+    char url[256];
+    snprintf(url, sizeof(url), "http://api.openweathermap.org/data/2.5/weather?q=%s&appid=%s&units=metric", WEATHER_CITY, WEATHER_API_KEY);
+
+    ESP_LOGI(BLE_ANCS_TAG, "Fetching weather data from: %s", url);
+
+    // Buffer to store the HTTP response
+    static char response_buffer[4096];
+    memset(response_buffer, 0, sizeof(response_buffer));
+
+    esp_http_client_config_t config = {
+        .url = url,
+        .event_handler = _http_event_handler,
+        .buffer_size = 2048,
+        .user_data = response_buffer,  // Pass buffer to event handler
+    };
+
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    esp_err_t err = esp_http_client_perform(client);
+    int status_code = 0;
+
+    if (err == ESP_OK) {
+        status_code = esp_http_client_get_status_code(client);
+        ESP_LOGI(BLE_ANCS_TAG, "HTTP GET Status = %d", status_code);
+
+        if (status_code == 200) {
+            // The response should now be in response_buffer via the event handler
+            ESP_LOGI(BLE_ANCS_TAG, "Weather API Response: %s", response_buffer);
+
+            // Parse weather details from JSON
+            char *temp_start = strstr(response_buffer, "\"main\":{\"temp\":");
+            char *name_start = strstr(response_buffer, "\"name\":\"");
+            char *desc_start = strstr(response_buffer, "\"weather\":");
+            char *wind_start = strstr(response_buffer, "\"wind\":{\"speed\":");
+
+            // Extract city name first (non-destructive)
+            char city[50] = "Unknown";
+            if (name_start) {
+                name_start += 8; // Skip "name":"
+                char *name_end = strstr(name_start, "\"");
+                if (name_end && (name_end - name_start) < sizeof(city)) {
+                    strncpy(city, name_start, name_end - name_start);
+                    city[name_end - name_start] = '\0';
+                }
+            }
+
+            // Extract wind speed first (non-destructive)
+            float wind_speed = 0.0f;
+            if (wind_start) {
+                wind_start += 16; // Skip "wind":{"speed":
+                char *wind_end = strstr(wind_start, ",");
+                if (wind_end) {
+                    char wind_str[20];
+                    size_t len = wind_end - wind_start;
+                    if (len < sizeof(wind_str)) {
+                        strncpy(wind_str, wind_start, len);
+                        wind_str[len] = '\0';
+                        wind_speed = atof(wind_str);
+                    }
+                }
+            }
+
+            // Extract weather description (non-destructive)
+            char description[50] = "Unknown";
+            if (desc_start) {
+                // Find the description field within the weather array
+                char *desc_field = strstr(desc_start, "\"description\":\"");
+                if (desc_field) {
+                    desc_field += 14; // Skip "description":"
+                    char *desc_end = strstr(desc_field, "\"");
+                    if (desc_end && (desc_end - desc_field) < sizeof(description)) {
+                        strncpy(description, desc_field, desc_end - desc_field);
+                        description[desc_end - desc_field] = '\0';
+                    }
+                }
+            }
+
+            // Extract temperature from main object
+            float temp_value = 0.0f;
+            if (temp_start) {
+                temp_start += 15; // Skip "main":{"temp":
+                char *temp_end = strstr(temp_start, ",");
+                if (temp_end) {
+                    char temp_str[20];
+                    size_t len = temp_end - temp_start;
+                    if (len < sizeof(temp_str)) {
+                        strncpy(temp_str, temp_start, len);
+                        temp_str[len] = '\0';
+                        temp_value = atof(temp_str);
+                        outdoor_temperature = temp_value;
+                    }
+                }
+            }
+
+            // Extract humidity from main object
+            int humidity = 0;
+            if (temp_start) {
+                // Find humidity after temp in the main object
+                char *hum_field = strstr(temp_start, "\"humidity\":");
+                if (hum_field) {
+                    hum_field += 11; // Skip "humidity":
+                    char *hum_end = strstr(hum_field, ",");
+                    if (hum_end) {
+                        char hum_str[10];
+                        size_t len = hum_end - hum_field;
+                        if (len < sizeof(hum_str)) {
+                            strncpy(hum_str, hum_field, len);
+                            hum_str[len] = '\0';
+                            humidity = atoi(hum_str);
+                        }
+                    }
+                }
+            }
+
+            // Print detailed weather information
+            ESP_LOGI(BLE_ANCS_TAG, "WEATHER UPDATE for %s", city);
+            ESP_LOGI(BLE_ANCS_TAG, "   Temperature: %.1f°C", temp_value);
+            ESP_LOGI(BLE_ANCS_TAG, "   Conditions: %s", description);
+            ESP_LOGI(BLE_ANCS_TAG, "   Humidity: %d%%", humidity);
+            ESP_LOGI(BLE_ANCS_TAG, "   Wind Speed: %.1f m/s", wind_speed);
+
+            // Update UI with outdoor temperature
+            if (lvgl_mutex != NULL &&
+                xSemaphoreTake(lvgl_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
+              char temp_str[16];
+              char humidity_str[16];
+              sprintf(temp_str, "%.1f°C", temp_value);
+              sprintf(humidity_str, "%d%%", humidity);
+              ESP_LOGI(BLE_ANCS_TAG, "Updating UI with temperature: %s", temp_str);
+              ESP_LOGI(BLE_ANCS_TAG, "Updating UI with humidity: %s", humidity_str);
+              lv_label_set_text(ui_OutDoorTemp, temp_str);
+              lv_label_set_text(ui_HumidityOutdoor, humidity_str);
+              xSemaphoreGive(lvgl_mutex);
+            } else {
+              ESP_LOGE(BLE_ANCS_TAG, "Failed to take LVGL mutex in weather callback");
+            }
+        } else {
+            ESP_LOGE(BLE_ANCS_TAG, "Weather API returned status code: %d", status_code);
+        }
+    } else {
+        ESP_LOGE(BLE_ANCS_TAG, "Failed to perform HTTP request: %s", esp_err_to_name(err));
+    }
+
+    esp_http_client_cleanup(client);
+}
+
+static void weather_timer_callback(void *arg) {
+    ESP_LOGI(BLE_ANCS_TAG, "Weather timer callback triggered - fetching outdoor temperature");
+    fetch_weather_data();
+}
+
+static void wifi_event_handler(void* arg, esp_event_base_t event_base,
+                               int32_t event_id, void* event_data) {
+    if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START) {
+        esp_wifi_connect();
+    } else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
+        wifi_connected = false;
+        wifi_event_sta_disconnected_t* disconnected = (wifi_event_sta_disconnected_t*) event_data;
+
+        ESP_LOGI(BLE_ANCS_TAG, "WiFi disconnected, reason: %d", disconnected->reason);
+
+        // Only retry for certain disconnection reasons
+        if (disconnected->reason == WIFI_REASON_ASSOC_LEAVE ||
+            disconnected->reason == WIFI_REASON_AUTH_EXPIRE ||
+            disconnected->reason == WIFI_REASON_CONNECTION_FAIL ||
+            disconnected->reason == WIFI_REASON_NO_AP_FOUND ||
+            disconnected->reason == WIFI_REASON_ASSOC_FAIL) {
+
+            if (wifi_retry_count < WIFI_MAX_RETRY) {
+                wifi_retry_count++;
+                int delay_ms = WIFI_RETRY_DELAY_MS * wifi_retry_count;  // Exponential backoff
+                ESP_LOGI(BLE_ANCS_TAG, "WiFi retry %d/%d in %d ms", wifi_retry_count, WIFI_MAX_RETRY, delay_ms);
+
+                // Start timer for delayed reconnection
+                esp_timer_start_once(wifi_reconnect_timer, delay_ms * 1000);
+            } else {
+                ESP_LOGE(BLE_ANCS_TAG, "WiFi max retries exceeded, giving up");
+                wifi_retry_count = 0;
+            }
+        } else {
+            // For other reasons (like roaming), reset retry count and try immediately
+            wifi_retry_count = 0;
+            ESP_LOGI(BLE_ANCS_TAG, "WiFi disconnected for non-retry reason, attempting immediate reconnect");
+            esp_timer_start_once(wifi_reconnect_timer, 1000000);  // 1 second delay
+        }
+    } else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_CONNECTED) {
+        ESP_LOGI(BLE_ANCS_TAG, "WiFi connected to AP");
+        wifi_retry_count = 0;  // Reset retry count on successful connection
+    } else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
+        ip_event_got_ip_t* event = (ip_event_got_ip_t*) event_data;
+        ESP_LOGI(BLE_ANCS_TAG, "WiFi connected, IP:" IPSTR, IP2STR(&event->ip_info.ip));
+        wifi_connected = true;
+        // Start weather timer when WiFi is connected
+        ESP_LOGI(BLE_ANCS_TAG, "Starting weather timer with %d ms interval", WEATHER_UPDATE_INTERVAL_MS);
+        esp_err_t err = esp_timer_start_periodic(weather_timer, WEATHER_UPDATE_INTERVAL_MS * 1000);
+        if (err != ESP_OK) {
+            ESP_LOGE(BLE_ANCS_TAG, "Failed to start weather timer: %s", esp_err_to_name(err));
+        } else {
+            ESP_LOGI(BLE_ANCS_TAG, "Weather timer started successfully");
+            // Fetch weather data immediately when WiFi connects
+            fetch_weather_data();
+        }
+    }
+}
+
 static void gap_event_handler(esp_gap_ble_cb_event_t event,
                               esp_ble_gap_cb_param_t *param) {
   ESP_LOGV(BLE_ANCS_TAG, "GAP_EVT, event %d", event);
@@ -593,12 +929,23 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
         // AMS doesn't need handles stored here as it searches 0-0xFFFF
       }
     } else if (param->search_res.srvc_id.uuid.len == ESP_UUID_LEN_16) {
+      ESP_LOGI(BLE_ANCS_TAG, "Found 16-bit service UUID: 0x%04x", param->search_res.srvc_id.uuid.uuid.uuid16);
       if (param->search_res.srvc_id.uuid.uuid.uuid16 == 0x1805) { // Current Time Service
         ESP_LOGI(BLE_ANCS_TAG, "FOUND Current Time Service (CTS)");
         cts_service_start_handle = param->search_res.start_handle;
         cts_service_end_handle = param->search_res.end_handle;
         cts_found = true;
-      }
+      } 
+    } else if (param->search_res.srvc_id.uuid.len == ESP_UUID_LEN_128) {
+      ESP_LOGI(BLE_ANCS_TAG, "Found 128-bit service UUID: %02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
+               param->search_res.srvc_id.uuid.uuid.uuid128[15], param->search_res.srvc_id.uuid.uuid.uuid128[14],
+               param->search_res.srvc_id.uuid.uuid.uuid128[13], param->search_res.srvc_id.uuid.uuid.uuid128[12],
+               param->search_res.srvc_id.uuid.uuid.uuid128[11], param->search_res.srvc_id.uuid.uuid.uuid128[10],
+               param->search_res.srvc_id.uuid.uuid.uuid128[9], param->search_res.srvc_id.uuid.uuid.uuid128[8],
+               param->search_res.srvc_id.uuid.uuid.uuid128[7], param->search_res.srvc_id.uuid.uuid.uuid128[6],
+               param->search_res.srvc_id.uuid.uuid.uuid128[5], param->search_res.srvc_id.uuid.uuid.uuid128[4],
+               param->search_res.srvc_id.uuid.uuid.uuid128[3], param->search_res.srvc_id.uuid.uuid.uuid128[2],
+               param->search_res.srvc_id.uuid.uuid.uuid128[1], param->search_res.srvc_id.uuid.uuid.uuid128[0]);
     }
     break;
   }
@@ -1042,6 +1389,9 @@ void init_timer(void) {
   ESP_ERROR_CHECK(esp_timer_create(&periodic_timer_args, &periodic_timer));
   ESP_ERROR_CHECK(esp_timer_create(&cts_timer_args, &cts_timer));
   ESP_ERROR_CHECK(esp_timer_create(&sht41_timer_args, &sht41_timer));
+  ESP_ERROR_CHECK(esp_timer_create(&wifi_reconnect_timer_args, &wifi_reconnect_timer));
+  ESP_ERROR_CHECK(esp_timer_create(&weather_timer_args, &weather_timer));
+  ESP_LOGI(BLE_ANCS_TAG, "All timers created successfully");
 }
 
 void gui_task(void *pvParameters) {
@@ -1080,7 +1430,7 @@ void notificationCallback(uint8_t event_id, uint8_t category_id, uint8_t categor
       xSemaphoreTake(lvgl_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
     char count_str[20];
     sprintf(count_str, "%d New Notifications", notification_count);
-    lv_label_set_text(ui_Label7, count_str);
+    lv_label_set_text(ui_notificationCount, count_str);
     xSemaphoreGive(lvgl_mutex);
   } else {
     ESP_LOGE(BLE_ANCS_TAG, "Failed to take LVGL mutex in notification callback");
@@ -1161,6 +1511,44 @@ extern "C" void app_main(void) {
   // Start SHT41 temperature reading timer (every 30 seconds)
   ESP_LOGI(BLE_ANCS_TAG, "Starting SHT41 timer");
   esp_timer_start_periodic(sht41_timer, 30000000);
+
+  // Initialize WiFi for weather API
+  ESP_ERROR_CHECK(esp_netif_init());
+  ESP_ERROR_CHECK(esp_event_loop_create_default());
+  esp_netif_create_default_wifi_sta();
+
+  // Register WiFi event handlers
+  ESP_ERROR_CHECK(esp_event_handler_instance_register(WIFI_EVENT,
+                                                      ESP_EVENT_ANY_ID,
+                                                      &wifi_event_handler,
+                                                      NULL,
+                                                      NULL));
+  ESP_ERROR_CHECK(esp_event_handler_instance_register(IP_EVENT,
+                                                      IP_EVENT_STA_GOT_IP,
+                                                      &wifi_event_handler,
+                                                      NULL,
+                                                      NULL));
+
+  wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+  ESP_ERROR_CHECK(esp_wifi_init(&cfg));
+
+  wifi_config_t wifi_config = {
+      .sta = {
+          .ssid = WIFI_SSID,
+          .password = WIFI_PASSWORD,
+          .threshold = {
+              .authmode = WIFI_AUTH_WPA2_PSK
+          }
+      },
+  };
+  ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+  ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
+  ESP_ERROR_CHECK(esp_wifi_start());
+
+  ESP_LOGI(BLE_ANCS_TAG, "WiFi initialized, connecting...");
+
+  // Configure WiFi/BLE coexistence to favor BLE slightly since this is primarily a BLE device
+  esp_coex_preference_set(ESP_COEX_PREFER_BALANCE);
 
   ESP_ERROR_CHECK(esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT));
 
