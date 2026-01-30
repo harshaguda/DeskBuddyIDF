@@ -1,9 +1,10 @@
 idf_component_register(SRCS 
-                        "ble_ancs_demo.cpp" 
-                        "ble_ancs.c" 
                         "display.cpp" 
-                        "log_wrapper.c"
-                        "apple_media_service.cpp"
+                        "deskbuddy.cpp"
+                        "sht41.cpp"
+                        "ble_apple.cpp"
+                        "ble_ancs.c"
+                        
                     REQUIRES log UI lvgl__lvgl
                     PRIV_REQUIRES bt nvs_flash TFT_eSPI FT6336U_CTP_Controller
                     INCLUDE_DIRS "." "../include")
